@@ -22,7 +22,11 @@
       optional: true,
       sort: (a, b) => compareVersions(b.name, a.name),
     },
-    watch: { full: (d) => d.watch_models },
+    // "Amazfit" is what the API reports when the exact model is unknown.
+    watch: {
+      full: (d) => d.watch_models,
+      known: (d) => (d.watch_models || []).filter((r) => r.name.trim().toLowerCase() !== "amazfit"),
+    },
   };
 
   function groupByMinorVersion(rows) {
@@ -213,6 +217,9 @@
     panel.querySelectorAll("[data-mode]").forEach((b) => {
       b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
     });
+    panel.querySelectorAll("[data-mode-toggle]").forEach((c) => {
+      c.checked = c.dataset.modeToggle === mode;
+    });
 
     const box = panel.querySelector(".bars");
     panel.hidden = !!(def.optional && (!d || !def[mode](d)));
@@ -278,6 +285,14 @@
 
   document.querySelectorAll("[data-panel]").forEach((panel) => {
     const id = panel.dataset.panel;
+    // A checkbox switches between its mode and "full".
+    panel.addEventListener("change", (e) => {
+      const toggle = e.target.closest("[data-mode-toggle]");
+      if (!toggle) return;
+      state.modes[id] = toggle.checked ? toggle.dataset.modeToggle : "full";
+      save("panelModes", JSON.stringify(state.modes));
+      renderPanel(id, state.data);
+    });
     panel.addEventListener("click", (e) => {
       const modeBtn = e.target.closest("[data-mode]");
       if (modeBtn) {
